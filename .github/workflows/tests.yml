@@ -45,6 +45,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           summary="$(xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/tests.xcresult")"
-          jq '{result, totalTestCount, passedTests, failedTests, skippedTests, expectedFailures}' <<<"$summary"
+          jq '{result, totalTestCount, passedTests, failedTests, skippedTests, testFailures}' <<<"$summary"
           jq -e '.passedTests > 0' <<<"$summary" >/dev/null \
             || { echo "::error::The test run passed no tests."; exit 1; }

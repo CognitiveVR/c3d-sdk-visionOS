@@ -61,7 +61,7 @@ class MockNetworkAPIClient: NetworkAPIClient {
         version: String,
         method: HTTPMethod = .post,
         rawBody: Data?
-    ) async throws -> T {
+    ) async throws -> T? {
         // Track the request
         lastEndpoint = endpoint
         lastMethod = method
@@ -103,31 +103,18 @@ class MockCognitive3DAnalyticsCore: Cognitive3DAnalyticsCore {
     // Storage for test data cache
     private var testDataCacheSystem: DataCacheSystem?
 
-    // Custom initializer for testing with data cache
-    convenience init(withTestDataCache: Bool = false) {
+    /// Returns once the cache is in its own temporary directory. Until then it writes to the
+    /// app's documents directory, which every test shares.
+    convenience init(withTestDataCache: Bool) async throws {
         self.init()
 
         if withTestDataCache {
-            // Create the data cache system directly
             let tempDir = NSTemporaryDirectory() + "TestCache-\(UUID().uuidString)/"
-            try? FileManager.default.createDirectory(atPath: tempDir, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(atPath: tempDir, withIntermediateDirectories: true)
 
-            // Create the cache synchronously
             let cache = DataCacheSystem()
-
-            // Store cache for later access
+            try await cache.setCachePath(tempDir)
             self.testDataCacheSystem = cache
-
-            // Set up the cache path asynchronously
-            Task {
-                do {
-                    try await cache.setCachePath(tempDir)
-                    // Also set it on the core so the real dataCacheSystem reference is used
-                    self.setDataCacheSystemForTesting(cache)
-                } catch {
-                    print("Error setting cache path: \(error)")
-                }
-            }
         }
     }
 
