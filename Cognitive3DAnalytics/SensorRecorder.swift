@@ -105,41 +105,24 @@ public class SensorRecorder {
             return false
         }
 
-        let currentTime = Date().timeIntervalSince1970
-
-        // Apply filtering if enabled
-        if filteringEnabled {
-            // Check if we have recorded this sensor before
-            if let (lastValue, lastTime) = lastSensorValues[name] {
-                // Only record if value changed significantly OR enough time has passed
-                let significantChange = abs(lastValue - value) >= sensorValueChangeThreshold
-                let timeThresholdMet = (currentTime - lastTime) >= minFrequencyKeepAliveSignal
-
-                if !significantChange && !timeThresholdMet {
-                    // Skip recording - change not significant and not time for keep-alive
-                    return false
-                }
+        // Callers record from any thread, so the filter and the batch are updated in one step on the queue.
+        let (accepted, shouldSendData) = queue.sync { () -> (Bool, Bool) in
+            guard passesFilter(name: name, value: value) else {
+                return (false, false)
             }
 
-            // Update the last recorded value and time
-            lastSensorValues[name] = (value, currentTime)
-        }
+            #if DEBUG && DEBUG_SENSORS
+                logger.formatSensor(name: name, value: value, timestamp: cvr.getTimestamp())
+            #endif
 
-        #if DEBUG && DEBUG_SENSORS
-            logger.formatSensor(name: name, value: value, timestamp: cvr.getTimestamp())
-        #endif
-
-        let reading: [Double] = [cvr.getTimestamp(), value]
-        var shouldSendData = false
-
-        shouldSendData = queue.sync {
-            if batchedSensorData[name] == nil {
-                batchedSensorData[name] = []
-            }
-            batchedSensorData[name]?.append(reading)
+            batchedSensorData[name, default: []].append([cvr.getTimestamp(), value])
 
             let config = cvr.getConfig()
-            return (batchedSensorData[name]?.count ?? 0) >= config.customEventBatchSize
+            return (true, (batchedSensorData[name]?.count ?? 0) >= config.customEventBatchSize)
+        }
+
+        guard accepted else {
+            return false
         }
 
         if shouldSendData {
@@ -200,6 +183,31 @@ public class SensorRecorder {
     }
 
     // MARK: - Helper Methods
+
+    /// Decides whether a reading is recorded, and remembers it if so. Must be called on `queue`.
+    private func passesFilter(name: String, value: Double) -> Bool {
+        guard filteringEnabled else {
+            return true
+        }
+
+        let currentTime = Date().timeIntervalSince1970
+
+        // Check if we have recorded this sensor before
+        if let (lastValue, lastTime) = lastSensorValues[name] {
+            // Only record if value changed significantly OR enough time has passed
+            let significantChange = abs(lastValue - value) >= sensorValueChangeThreshold
+            let timeThresholdMet = (currentTime - lastTime) >= minFrequencyKeepAliveSignal
+
+            if !significantChange && !timeThresholdMet {
+                // Skip recording - change not significant and not time for keep-alive
+                return false
+            }
+        }
+
+        // Update the last recorded value and time
+        lastSensorValues[name] = (value, currentTime)
+        return true
+    }
 
     private func prepareDataForSending() -> (shouldSend: Bool, localData: [String: [[Double]]], sensor: Sensor?) {
         var shouldSend = false
