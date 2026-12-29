@@ -9,12 +9,13 @@ import Testing
 import Foundation
 @testable import Cognitive3DAnalytics
 
-@Suite("Exit Poll Survey Tests")
+// Serialized because the view model reads the session id from the shared core, which creates it on first use.
+@Suite("Exit Poll Survey Tests", .serialized)
 struct ExitPollSurveyTests {
     @Test
     func cachingExitPollResponses() async throws {
         // Setup test environment
-        let (mockCore, exitPollSurvey, _) = createTestEnvironment()
+        let (mockCore, exitPollSurvey, _) = try await createTestEnvironment()
 
         // Create test data
         let responseData = createTestResponseData()
@@ -48,7 +49,7 @@ struct ExitPollSurveyTests {
     @Test
     func cachingExitPollResponsesWithEmptyQuestionSetName() async throws {
         // Setup test environment
-        let (_, exitPollSurvey, _) = createTestEnvironment()
+        let (_, exitPollSurvey, _) = try await createTestEnvironment()
 
         // Create test data with empty question set name
         let responseData = createTestResponseData()
@@ -75,9 +76,9 @@ struct ExitPollSurveyTests {
     }
 
     @Test
-    func cachingWithInvalidURL() async {
+    func cachingWithInvalidURL() async throws {
         // Setup test environment
-        let (_, exitPollSurvey, _) = createTestEnvironment()
+        let (_, exitPollSurvey, _) = try await createTestEnvironment()
 
         // Create test data
         let responseData = createTestResponseData()
@@ -103,7 +104,7 @@ struct ExitPollSurveyTests {
     @Test
     func sendAllAnswers() async throws {
         // Setup test environment
-        let (_, exitPollSurvey, viewModel) = createTestEnvironment()
+        let (_, exitPollSurvey, viewModel) = try await createTestEnvironment()
 
         // Configure mock network client to succeed
         exitPollSurvey.shouldSucceed = true
@@ -142,7 +143,7 @@ struct ExitPollSurveyTests {
     @Test
     func sendAllAnswersFailure() async throws {
         // Setup test environment
-        let (_, exitPollSurvey, viewModel) = createTestEnvironment()
+        let (_, exitPollSurvey, viewModel) = try await createTestEnvironment()
 
         // Configure mock network client to fail
         exitPollSurvey.shouldSucceed = false
@@ -191,7 +192,7 @@ struct ExitPollSurveyTests {
     @Test
     func clearCache() async throws {
         // Setup test environment
-        let (mockCore, exitPollSurvey, _) = createTestEnvironment()
+        let (mockCore, exitPollSurvey, _) = try await createTestEnvironment()
 
         // First cache some data
         let responseData = createTestResponseData()
@@ -230,14 +231,21 @@ struct ExitPollSurveyTests {
 
     // MARK: - Helper Methods
 
-    private func createTestEnvironment() -> (
+    private func createTestEnvironment() async throws -> (
         mockCore: MockCognitive3DAnalyticsCore,
         exitPollSurvey: TestExitPollSurvey,
         viewModel: TestExitPollSurveyViewModel
     ) {
         // Initialize with mock core that includes a data cache system
-        let mockCore = MockCognitive3DAnalyticsCore(withTestDataCache: true)
+        return configureTestEnvironment(try await MockCognitive3DAnalyticsCore(withTestDataCache: true))
+    }
 
+    /// Not async: in an async function `configure(with:)` resolves to the real core's method, not the mock's.
+    private func configureTestEnvironment(_ mockCore: MockCognitive3DAnalyticsCore) -> (
+        mockCore: MockCognitive3DAnalyticsCore,
+        exitPollSurvey: TestExitPollSurvey,
+        viewModel: TestExitPollSurveyViewModel
+    ) {
         // Configure the mock core
         try? mockCore.configure(with: CoreSettings(apiKey: "test_key"))
 
