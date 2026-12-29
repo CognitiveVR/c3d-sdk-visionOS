@@ -9,7 +9,8 @@ import Testing
 import Foundation
 @testable import Cognitive3DAnalytics
 
-@Suite("Exit Poll Survey Tests")
+// Serialized because the view model reads the session id from the shared core, which creates it on first use.
+@Suite("Exit Poll Survey Tests", .serialized)
 struct ExitPollSurveyTests {
     @Test
     func cachingExitPollResponses() async throws {

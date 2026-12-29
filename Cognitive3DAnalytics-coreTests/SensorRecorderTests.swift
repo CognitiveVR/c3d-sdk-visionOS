@@ -11,9 +11,19 @@ import Foundation
 
 // Custom mock implementation that overrides critical methods for testing
 final class MockSensorRecorder: SensorRecorder {
-    // Track method calls
-    var sendDataCalled = false
-    var recordedValues: [String: [Double]] = [:]
+    // Track method calls. The tests call this mock from several tasks at once.
+    private let lock = NSLock()
+    private var _sendDataCalled = false
+    private var _recordedValues: [String: [Double]] = [:]
+
+    var sendDataCalled: Bool {
+        get { lock.withLock { _sendDataCalled } }
+        set { lock.withLock { _sendDataCalled = newValue } }
+    }
+
+    var recordedValues: [String: [Double]] {
+        lock.withLock { _recordedValues }
+    }
 
     // Override recordDataPoint to track values without calling super
     @discardableResult
@@ -22,10 +32,9 @@ final class MockSensorRecorder: SensorRecorder {
         filteringEnabled = false
 
         // Track the sensor and value
-        if recordedValues[name] == nil {
-            recordedValues[name] = []
+        lock.withLock {
+            _recordedValues[name, default: []].append(value)
         }
-        recordedValues[name]?.append(value)
 
         // Call the real method to trigger batch processing
         let result = super.recordDataPoint(name: name, value: value)

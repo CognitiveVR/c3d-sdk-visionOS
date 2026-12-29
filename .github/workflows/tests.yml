@@ -23,12 +23,14 @@ jobs:
         with:
           persist-credentials: false
 
-      # Compiles the `#if !targetEnvironment(simulator)` code that the test run never sees.
+      # Compiles what ships: the test run never sees the Release configuration or the
+      # `#if !targetEnvironment(simulator)` code.
       - name: Build for device
         run: |
           xcodebuild build \
             -project Cognitive3D-Analytics-core.xcodeproj \
             -scheme Cognitive3DAnalytics \
+            -configuration Release \
             -destination 'generic/platform=visionOS' \
             CODE_SIGNING_ALLOWED=NO
 
@@ -48,3 +50,12 @@ jobs:
           jq '{result, totalTestCount, passedTests, failedTests, skippedTests, testFailures}' <<<"$summary"
           jq -e '.passedTests > 0' <<<"$summary" >/dev/null \
             || { echo "::error::The test run passed no tests."; exit 1; }
+
+      # Holds the crash reports, which the log does not.
+      - name: Keep the result bundle
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tests-xcresult
+          path: ${{ runner.temp }}/tests.xcresult
+          retention-days: 14
