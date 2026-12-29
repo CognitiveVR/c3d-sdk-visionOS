@@ -13,8 +13,6 @@ Add the SDK to your app as described below, then follow the getting started guid
 
 Adding this repo's URL as a remote Swift package is not supported. Do not use the framework committed under `Build-Cognitive3DAnalytics/`: it is older than the current release.
 
-To build the framework yourself, run `./build_xcframework.sh`. It replaces the contents of `Build-Cognitive3DAnalytics/` with a new framework and `Package.swift`.
-
 ## Cognitive3D Documentation
 
 The documentation explains how to integrate the SDK, track your users' experience, and how to export your scene to view on Cognitive3D.com.
