@@ -181,4 +181,34 @@ final class SessionPropertiesTests: XCTestCase {
         // Verify special character key works
         XCTAssertEqual(props[specialKey] as? String, "special value")
     }
+
+    // MARK: - Session Identity Tests
+
+    func testConcurrentFirstUseCreatesOneSessionIdentity() {
+        let core = SlowClockCore()
+        let lock = NSLock()
+        var identifiers = Set<String>()
+        var timestamps = Set<Double>()
+
+        DispatchQueue.concurrentPerform(iterations: 8) { index in
+            let identifier = index.isMultiple(of: 2) ? core.getSessionId() : nil
+            let timestamp = core.getSessionTimestamp()
+            lock.withLock {
+                if let identifier { identifiers.insert(identifier) }
+                timestamps.insert(timestamp)
+            }
+        }
+
+        XCTAssertEqual(timestamps.count, 1)
+        XCTAssertEqual(identifiers, ["\(Int(core.getSessionTimestamp()))_"])
+    }
+}
+
+/// Holds the clock open so that concurrent first callers overlap. Derives from the real core because the mock
+/// overrides the session accessors.
+private final class SlowClockCore: Cognitive3DAnalyticsCore {
+    override func getTimestamp() -> Double {
+        Thread.sleep(forTimeInterval: 0.05)
+        return super.getTimestamp()
+    }
 }

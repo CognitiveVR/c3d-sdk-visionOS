@@ -11,9 +11,19 @@ import Foundation
 
 // Custom mock implementation that overrides critical methods for testing
 final class MockSensorRecorder: SensorRecorder {
-    // Track method calls
-    var sendDataCalled = false
-    var recordedValues: [String: [Double]] = [:]
+    // Track method calls. The tests call this mock from several tasks at once.
+    private let lock = NSLock()
+    private var _sendDataCalled = false
+    private var _recordedValues: [String: [Double]] = [:]
+
+    var sendDataCalled: Bool {
+        get { lock.withLock { _sendDataCalled } }
+        set { lock.withLock { _sendDataCalled = newValue } }
+    }
+
+    var recordedValues: [String: [Double]] {
+        lock.withLock { _recordedValues }
+    }
 
     // Override recordDataPoint to track values without calling super
     @discardableResult
@@ -22,10 +32,9 @@ final class MockSensorRecorder: SensorRecorder {
         filteringEnabled = false
 
         // Track the sensor and value
-        if recordedValues[name] == nil {
-            recordedValues[name] = []
+        lock.withLock {
+            _recordedValues[name, default: []].append(value)
         }
-        recordedValues[name]?.append(value)
 
         // Call the real method to trigger batch processing
         let result = super.recordDataPoint(name: name, value: value)
@@ -312,5 +321,56 @@ struct SensorRecorderTests {
         }
 
         // Then - just verify it didn't crash
+    }
+
+    /// Uses the real recorder: `MockSensorRecorder` turns filtering off, which skips the filter's state.
+    private func makeFilteringRecorder() -> SensorRecorder {
+        let core = MockCognitive3DAnalyticsCore()
+        core.setSessionActive(true)
+        return SensorRecorder(cog: core, sceneData: SceneData.mock)
+    }
+
+    @Test("Filtered recording should accept every sensor when several tasks record at once")
+    func testConcurrentFilteredRecording() async {
+        let recorder = makeFilteringRecorder()
+        let taskCount = 5
+        let sensorsPerTask = 2000
+
+        let accepted = await withTaskGroup(of: Int.self) { group in
+            for taskIndex in 0..<taskCount {
+                group.addTask {
+                    (0..<sensorsPerTask).filter {
+                        recorder.recordDataPoint(name: "sensor.\(taskIndex).\($0)", value: 1)
+                    }.count
+                }
+            }
+            return await group.reduce(0, +)
+        }
+
+        #expect(accepted == taskCount * sensorsPerTask)
+    }
+
+    @Test("Filter should skip an unchanged value when several tasks record it at once")
+    func testConcurrentDuplicatesAreFiltered() async {
+        let recorder = makeFilteringRecorder()
+        let taskCount = 5
+        let sensorCount = 5000
+        let start = Date()
+
+        let accepted = await withTaskGroup(of: Int.self) { group in
+            for _ in 0..<taskCount {
+                group.addTask {
+                    (0..<sensorCount).filter {
+                        recorder.recordDataPoint(name: "sensor.\($0)", value: 1)
+                    }.count
+                }
+            }
+            return await group.reduce(0, +)
+        }
+
+        // The filter lets an unchanged value through again every 2 seconds, so a slow run may accept more.
+        let keepAlives = Int(Date().timeIntervalSince(start) / 2.0)
+        #expect(accepted >= sensorCount)
+        #expect(accepted <= sensorCount * (1 + keepAlives))
     }
 }

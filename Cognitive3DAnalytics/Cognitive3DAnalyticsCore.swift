@@ -116,8 +116,13 @@ public class Cognitive3DAnalyticsCore {
     public private(set) var gazeSyncManager = GazeSyncManager()
 
     private var lobbyId = ""
-    private var sessionTimestamp: Double = -1
-    public private(set) var sessionId = ""
+    /// Guards `currentSessionTimestamp` and `currentSessionId`, which any thread may create on first use.
+    private let sessionIdentityLock = NSLock()
+    private var currentSessionTimestamp: Double = -1
+    private var currentSessionId = ""
+    public var sessionId: String {
+        sessionIdentityLock.withLock { currentSessionId }
+    }
     /// Configurable session name.
     private var sessionName = ""
     /// Full name for participant; used in sessions.
@@ -476,12 +481,18 @@ public class Cognitive3DAnalyticsCore {
 
         stopSensorRecorders()
 
-        sessionTimestamp = -1
-        // Now we can clear the sssion id.
-        sessionId = ""
+        // Now we can clear the session id.
+        clearSessionIdentity()
 
         clearSessionProperties()
         clearParticipantProperties()
+    }
+
+    private func clearSessionIdentity() {
+        sessionIdentityLock.withLock {
+            currentSessionTimestamp = -1
+            currentSessionId = ""
+        }
     }
 
     private func clearSessionProperties() {
@@ -596,10 +607,15 @@ public class Cognitive3DAnalyticsCore {
     // MARK: - Public Accessors
 
     public func getSessionTimestamp() -> Double {
-        if sessionTimestamp < 0 {
-            sessionTimestamp = getTimestamp()
+        sessionIdentityLock.withLock { createSessionTimestampIfNeeded() }
+    }
+
+    /// Must be called with `sessionIdentityLock` held.
+    private func createSessionTimestampIfNeeded() -> Double {
+        if currentSessionTimestamp < 0 {
+            currentSessionTimestamp = getTimestamp()
         }
-        return sessionTimestamp
+        return currentSessionTimestamp
     }
 
     public func getTimestamp() -> Double {
@@ -607,10 +623,12 @@ public class Cognitive3DAnalyticsCore {
     }
 
     public func getSessionId() -> String {
-        if sessionId.isEmpty {
-            sessionId = "\(Int(getSessionTimestamp()))_\(userId)"
+        sessionIdentityLock.withLock {
+            if currentSessionId.isEmpty {
+                currentSessionId = "\(Int(createSessionTimestampIfNeeded()))_\(userId)"
+            }
+            return currentSessionId
         }
-        return sessionId
     }
 
     public func getUserId() -> String {
