@@ -65,7 +65,7 @@ rm -rf "$OUTPUT_DIR/DerivedData"
 
 # Copy Package.swift to output directory
 echo "Copying Package.swift to output directory..."
-cp "Package.swift" "$OUTPUT_DIR/"
+cp "Packaging/Package.swift" "$OUTPUT_DIR/"
 
 # Verify creation
 if [ -d "$OUTPUT_DIR/$FRAMEWORK_NAME.xcframework" ] && \

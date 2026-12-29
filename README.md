@@ -4,11 +4,17 @@ Welcome! This SDK allows you to integrate your visionOS applications on Apple Vi
 
 ## Quickstart
 
-Clone this repo and follow the getting started guide in our documentation.
+Add the SDK to your app as described below, then follow the getting started guide in our documentation.
+
+## Adding the SDK to your app
+
+- **As a local Swift package:** download `Cognitive3DAnalytics.zip` from the [latest release](https://github.com/CognitiveVR/c3d-sdk-visionOS/releases/latest) and unzip it into a subfolder of your project. In Xcode, add that folder as a local package. It holds the framework and its `Package.swift`.
+- **As source:** clone this repo and add `Cognitive3D-Analytics-core.xcodeproj` to your workspace.
+
+Adding this repo's URL as a remote Swift package is not supported. Do not use the framework committed under `Build-Cognitive3DAnalytics/`: it is older than the current release.
 
 ## Cognitive3D Documentation
 
 The documentation explains how to integrate the SDK, track your users' experience, and how to export your scene to view on Cognitive3D.com.
 
 [Go to the Docs](http://docs.cognitive3d.com/visionos/get-started/)
-

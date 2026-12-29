@@ -17,6 +17,7 @@ let package = Package(
         // Dependencies declare other packages that this package depends on.
     ],
     targets: [
+        // Relative to the output folder: the build scripts copy this file next to the framework.
         .binaryTarget(
             name: "Cognitive3DAnalytics",
             path: "Cognitive3DAnalytics.xcframework"

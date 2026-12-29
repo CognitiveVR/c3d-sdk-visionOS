@@ -103,7 +103,7 @@ cd - > /dev/null
 
 # Copy Package.swift
 echo "Copying Package.swift to output directory..."
-cp "Package.swift" "$OUTPUT_DIR/"
+cp "Packaging/Package.swift" "$OUTPUT_DIR/"
 
 # Final verification
 if [ -d "$OUTPUT_DIR/$FRAMEWORK_NAME.xcframework" ] && \
