@@ -1,0 +1,50 @@
+name: tests
+
+# No path filter: a required check that is skipped never reports, and blocks the merge.
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: build and test
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Compiles the `#if !targetEnvironment(simulator)` code that the test run never sees.
+      - name: Build for device
+        run: |
+          xcodebuild build \
+            -project Cognitive3D-Analytics-core.xcodeproj \
+            -scheme Cognitive3DAnalytics \
+            -destination 'generic/platform=visionOS' \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Run tests on the simulator
+        run: |
+          xcodebuild test \
+            -project Cognitive3D-Analytics-core.xcodeproj \
+            -scheme Cognitive3DAnalytics \
+            -testPlan Cognitive3DAnalytics \
+            -destination 'platform=visionOS Simulator,name=Apple Vision Pro' \
+            -resultBundlePath "$RUNNER_TEMP/tests.xcresult"
+
+      - name: Check that tests ran
+        if: ${{ !cancelled() }}
+        run: |
+          summary="$(xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/tests.xcresult")"
+          jq '{result, totalTestCount, passedTests, failedTests, skippedTests, expectedFailures}' <<<"$summary"
+          jq -e '.passedTests > 0' <<<"$summary" >/dev/null \
+            || { echo "::error::The test run passed no tests."; exit 1; }
